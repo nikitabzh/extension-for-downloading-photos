@@ -1,7 +1,9 @@
 <!doctype html>
-<html lang="ru"><meta charset="utf-8"><title>Сохранить изображение</title>
-<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="save.css">
-<main><h1>Сохранить изображение</h1><p id="status" role="status">Загрузка…</p><section><div class="preview"><img id="preview" alt="Выбранное изображение">
-</div><form hidden><label>Формат<select id="format"><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WebP</option><option value="bmp">BMP</option><option value="jpeg">JPEG</option><option value="avif">AVIF</option><option value="jxl">JXL</option><option value="gif">GIF</option><option value="tif">TIF</option><option value="tiff">TIFF</option><option value="ico">ICO</option><option value="svg">SVG</option><option value="eps">EPS</option><option value="psd">PSD</option></select></label><p id="hint"></p><label id="qualityRow" hidden>Качество, %<input type="number" id="quality" min="1" max="100" value="94" required></label>
+<html lang="ru"><head><meta charset="utf-8"><title>Кадро</title><link rel="stylesheet" href="save.css"></head><body>
+<header><img src="icons/48.png" width="36" height="36" alt=""><h1>Кадро</h1><span>Экспорт изображений</span></header>
+<main><div class="actions"><button id="gallery">Со страницы</button><button id="local">Открыть файл…</button></div>
+<input hidden type="file" id="file" accept="image/*"><div id="choices" hidden aria-label="Изображения страницы"></div>
+<div class="stage"><img id="preview" alt="Выбранное изображение"><div id="empty"><img src="icons/48.png" width="34" alt=""><strong>Выберите изображение</strong><small>Со страницы или с компьютера</small></div></div>
+<p id="status" role="status"></p><form hidden><label>Формат<select id="format"><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WebP</option><option value="bmp">BMP</option><option value="jpeg">JPEG</option><option value="avif">AVIF</option><option value="jxl">JXL</option><option value="gif">GIF</option><option value="tif">TIF</option><option value="tiff">TIFF</option><option value="ico">ICO</option><option value="svg">SVG</option><option value="eps">EPS</option><option value="psd">PSD</option></select></label><p id="hint"></p><label id="qualityRow" hidden>Качество, %<input type="number" id="quality" min="1" max="100" value="94" required></label>
 <div class="row"><label>Ширина, пикс.<input id="w" type="number" min="1" max="32767" required></label><label>Высота, пикс.<input id="h" type="number" min="1" max="32767" required></label></div>
-<label class="lock"><input id="lock" type="checkbox" checked> Сохранять пропорции</label><button>Скачать</button></form></section></main><script src="save.js"></script></html>
+<label class="lock"><input id="lock" type="checkbox" checked> Сохранять пропорции</label><button class='primary'>Скачать изображение ↓</button></form></main><script src='save.js'></script></body></html>

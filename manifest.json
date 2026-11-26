@@ -1,12 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "Фото в нужном формате",
-  "version": "1.1.0",
-  "description": "Сохранение изображений через контекстное меню с выбором формата и размера.",
+  "name": "Кадро",
+  "version": "1.2.0",
+  "description": "РЎРѕС…СЂР°РЅРµРЅРёРµ РёР·РѕР±СЂР°Р¶РµРЅРёР№ С‡РµСЂРµР· РєРѕРЅС‚РµРєСЃС‚РЅРѕРµ РјРµРЅСЋ СЃ РІС‹Р±РѕСЂРѕРј С„РѕСЂРјР°С‚Р° Рё СЂР°Р·РјРµСЂР°.",
   "permissions": [
     "contextMenus",
     "downloads",
-    "storage"
+    "storage",
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -16,5 +18,22 @@
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "minimum_chrome_version": "127",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_popup": "save.html",
+    "default_title": "Кадро — экспорт изображений",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
   }
 }

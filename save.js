@@ -3,6 +3,7 @@ const form = document.querySelector("form");
 const photo = el("preview");
 const statusText = message => { el("status").textContent = message; };
 let source;
+let sourceName;
 
 function bmp(canvas, ctx) {
   const {width, height} = canvas;
@@ -89,6 +90,7 @@ async function save() {
   const path = new URL(source);
   let name = ["http:", "https:", "file:"].includes(path.protocol) ? path.pathname.split("/").pop() : "";
   try { name = decodeURIComponent(name); } catch {}
+  name = sourceName || name;
   name = name.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}_ -]/gu, "_").trim().slice(0, 100) || "photo";
   const link = URL.createObjectURL(blob);
   try {
@@ -104,7 +106,7 @@ async function runSave() {
   try { await save(); } catch (error) { statusText(error.message); }
   finally { button.disabled = false; }
 }
-form.onsubmit = event => { event.preventDefault(); runSave(); };
+
 for (const [field, other, axis] of [["w", "h", true], ["h", "w", false]]) {
   el(field).oninput = () => {
     if (!el("lock").checked || !el(field).validity.valid) return;
@@ -114,30 +116,109 @@ for (const [field, other, axis] of [["w", "h", true], ["h", "w", false]]) {
 }
 el("lock").onchange = () => el("w").oninput();
 
-async function init() {
-  const key = location.hash.slice(1);
-  const job = (await chrome.storage.session.get(key))[key];
-  if (!job) throw Error("Снова выберите изображение через меню правой кнопки мыши.");
-  await chrome.storage.session.remove(key);
-  source = job.url;
-  if (job.mode === "original") {
-    await chrome.downloads.download({url: source});
-    window.close();
-    return;
+let currentPreview;
+async function selectImage(url, file) {
+  el("choices").hidden = true;
+  let blob = file;
+  if (!blob) {
+    const response = await fetch(url, {credentials: "include"});
+    if (!response.ok) throw Error("Сайт вернул ошибку " + response.status);
+    blob = await response.blob();
   }
-  const response = await fetch(source, {credentials: "include"});
-  if (!response.ok) throw Error("Сайт вернул ошибку " + response.status);
-  photo.src = URL.createObjectURL(await response.blob());
+  const next = URL.createObjectURL(blob);
+  const test = new Image();
+  test.src = next;
+  try { await test.decode(); } catch {
+    URL.revokeObjectURL(next);
+    throw Error("Не удалось прочитать изображение. Попробуйте сохранить исходный файл через ПКМ.");
+  }
+  photo.src = next;
   await photo.decode();
+  if (currentPreview) URL.revokeObjectURL(currentPreview);
+  currentPreview = next;
+  source = url || next;
+  sourceName = file?.name;
+  el("empty").hidden = true;
   el("w").value = photo.naturalWidth;
   el("h").value = photo.naturalHeight;
   showFormatOptions();
   form.hidden = false;
-  statusText("Исходный размер " + photo.naturalWidth + " × " + photo.naturalHeight + " пикс.");
+  statusText(photo.naturalWidth + " × " + photo.naturalHeight + " пикс.");
+}
+
+async function withPanelBusy(action) {
+  const main = document.querySelector("main");
+  if (main.inert) return;
+  main.inert = true;
+  try { await action(); }
+  catch (error) { statusText(error.message); }
+  finally { main.inert = false; }
+}
+el("local").onclick = () => el("file").click();
+el("file").onchange = () => {
+  const file = el("file").files[0];
+  if (file) withPanelBusy(() => selectImage(null, file));
+  el("file").value = "";
+};
+form.onsubmit = event => {
+  event.preventDefault();
+  withPanelBusy(runSave);
+};
+
+async function activeTab() {
+  return (await chrome.tabs.query({active: true, currentWindow: true}))[0];
+}
+el("gallery").onclick = () => withPanelBusy(async () => {
+  const gallery = el("choices");
+  if (!gallery.hidden) { gallery.hidden = true; return; }
+  const tab = await activeTab();
+  let entries;
+  try {
+    const [frame] = await chrome.scripting.executeScript({
+      target: {tabId: tab.id},
+      func: () => {
+        const found = new Map();
+        for (const img of document.images) {
+          const url = img.currentSrc || img.src;
+          if (url && !found.has(url)) found.set(url, img.alt);
+        }
+        return Array.from(found);
+      }
+    });
+    entries = frame.result;
+  } catch { throw Error("На этой вкладке выбор недоступен. Можно открыть файл с компьютера."); }
+  gallery.replaceChildren();
+  for (const [url, alt] of entries) {
+    const button = document.createElement("button");
+    const thumb = new Image();
+    thumb.loading = "lazy";
+    thumb.referrerPolicy = "no-referrer";
+    thumb.alt = alt || "Изображение " + (gallery.childElementCount + 1);
+    thumb.src = url;
+    button.append(thumb);
+    button.onclick = () => withPanelBusy(() => selectImage(url));
+    gallery.append(button);
+  }
+  gallery.hidden = !entries.length;
+  statusText(entries.length ? "Выберите фотографию из списка." : "На странице не найдено изображений.");
+});
+async function init() {
+  const tab = await activeTab();
+  const key = "export-" + tab.id;
+  const job = (await chrome.storage.session.get(key))[key];
+  if (!job) return;
+  await chrome.storage.session.remove(key);
+  await chrome.action.setBadgeText({tabId: tab.id, text: ""});
+  if (job.mode === "original") {
+    await chrome.downloads.download({url: job.url});
+    window.close();
+    return;
+  }
+  await selectImage(job.url);
   if (job.mode !== "custom") {
     el("format").value = job.mode;
     showFormatOptions();
     await runSave();
   }
 }
-init().catch(error => statusText("Не удалось открыть изображение. " + error.message));
+withPanelBusy(init);
