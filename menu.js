@@ -73,6 +73,12 @@ async function downloadFromMenu(info, tab) {
     }
   }
   if (!result?.url) throw Error(result?.error || "Не удалось преобразовать изображение.");
+  if (result.proposal) {
+    await chrome.storage.session.set({["export-" + tab.id]: {proposal:{...result.proposal,url:result.url,filename:result.filename}}});
+    await chrome.action.setBadgeText({tabId:tab.id,text:"?"});
+    try { await chrome.action.openPopup({windowId:tab.windowId}); } catch {}
+    return;
+  }
   await chrome.downloads.download({url:result.url, filename:result.filename});
 }
 

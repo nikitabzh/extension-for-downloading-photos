@@ -10,10 +10,17 @@ async function convertQuick({entry, preset, format, sourceName}) {
       format, width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)),
       quality: 94, ratio: 0, lock: false, anchor: {x: 0.5, y: 0.5}
     };
-    const blob = await renderImage(best.image, config);
+    let blob, proposal;
+    try { blob = await renderImage(best.image, config); }
+    catch (error) {
+      if (!error.suggestion) throw error;
+      const {width, height} = error.suggestion;
+      blob = error.suggestion.blob;
+      proposal = {width, height, message:error.message};
+    }
     const url = URL.createObjectURL(blob);
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    return {url, filename: baseName(sourceName ? {url:sourceName} : best) + "." + config.format};
+    setTimeout(() => URL.revokeObjectURL(url), proposal ? 600000 : 60000);
+    return {url, proposal, filename: baseName(sourceName ? {url:sourceName} : best) + "." + config.format};
   } finally { best.release(); }
 }
 chrome.runtime.onMessage.addListener((message, sender, respond) => {

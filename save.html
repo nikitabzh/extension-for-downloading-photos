@@ -4,14 +4,15 @@
 <input hidden type="file" id="file" accept="image/*">
 <section id="shelf" hidden><label class="lock"><input type="checkbox" checked id="clean">Скрыть мелкие изображения и логотипы</label><div id="choices"></div><small>Откройте миниатюру для настройки. Отметьте несколько для ZIP.</small></section>
 <div class="stage"><img id="preview" alt="Выбранное изображение"><div id="cropBox" tabindex="0" role="group" aria-label="Область кадрирования. Перемещайте стрелками или мышью" hidden></div><div id="empty"><img src="icons/48.png" width="34" alt=""><strong>Выберите изображение</strong><small>Со страницы или с компьютера</small></div></div>
-<p id="status" role="status"></p>
+<p id="status" role="status"></p><button type="button" id="acceptQuick" hidden></button>
 <label id="variantsRow" hidden>Доступные исходники<select id="variants"></select></label>
 <form hidden><div class="row"><label>Формат<select id="format"></select></label>
 <label>Кадрирование<select id="crop"><option value="0">Весь кадр</option><option value="1">Квадрат</option><option value="1.3333333333333333">4:3</option><option value="1.7777777777777777">16:9</option></select></label></div>
-<p id="hint"></p><label id="qualityRow" hidden>Качество <output id="qVal"></output><input type="range" id="quality" min="1" max="100" value="94"></label>
+<p id="hint"></p><label id="qualityRow" hidden><span id="qualityLabel">Качество</span> <output id="qVal"></output><input type="range" id="quality" min="1" max="100" value="94"></label>
+<div id="limitControls" hidden><label class="lock"><input type="checkbox" id="useLimit">Ограничить вес файла</label><label id="limitRow" hidden>Максимум, КБ<input type="number" id="limitKB" min="1" step="1" value="500" required></label></div>
 <div class="row"><label>Ширина, пикс.<input id="w" type="number" min="1" max="32767" required></label><label>Высота, пикс.<input id="h" type="number" min="1" max="32767" required></label></div>
 <label class="lock"><input id="lock" type="checkbox" checked> Сохранять пропорции</label>
-<p id="weight" role="status"></p><button class="primary">Скачать изображение ↓</button>
+<p id="weight" role="status"></p><button id="reduce" type="button" hidden></button><button class="primary">Скачать изображение ↓</button>
 <button id="batch" type="button" hidden></button><button id="original" type="button">Скачать исходник</button></form>
 <details id="presets"><summary>Мои пресеты</summary><div id="presetList"></div>
 <label>Название<input id="presetName" maxlength="55" placeholder="Например, для сайта"></label>

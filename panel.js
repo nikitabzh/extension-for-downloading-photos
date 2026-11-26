@@ -11,7 +11,7 @@ const clamp = value => Math.min(1,Math.max(0,value));
 const activeTab = async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0];
 
 function settings() {
-  return {format:el("format").value,quality:+el("quality").value,width:+el("w").value,
+  return {limitKB:el("limitKB").disabled ? 0 : el("limitKB").valueAsNumber,format:el("format").value,quality:+el("quality").value,width:+el("w").value,
     height:+el("h").value,lock:el("lock").checked,ratio:+el("crop").value,anchor:{...anchor}};
 }
 function resizeFrom(axis) {
@@ -35,6 +35,19 @@ function currentBlob() {
   if (!cached) cached = renderImage(photo,settings());
   return cached;
 }
+function offerReduction(error) {
+  const button = el("reduce");
+  if (!error.suggestion) return;
+  const {width, height} = error.suggestion;
+  button.hidden = false;
+  button.textContent = "Применить " + width + " × " + height;
+  button.onclick = () => {
+    el("w").value = width;
+    el("h").value = height;
+    if (el("lock").checked) resizeFrom("w");
+    changed();
+  };
+}
 async function estimate() {
   if (estimating || !current || !form.checkValidity()) return;
   const version = revision;
@@ -46,7 +59,7 @@ async function estimate() {
       const enlarged = +el("w").value>Math.ceil(r.width) || +el("h").value>Math.ceil(r.height);
       el("weight").textContent = "Готовый файл · "+blob.size.toLocaleString("ru")+" Б"+(enlarged?" · Увеличение исходника":"");
     }
-  } catch (error) { if (version===revision) el("weight").textContent=error.message; }
+  } catch (error) { if (version===revision) { el("weight").textContent=error.message; offerReduction(error); } }
   finally { estimating=false; if (version!==revision) scheduleEstimate(); }
 }
 function scheduleEstimate() {
@@ -54,10 +67,10 @@ function scheduleEstimate() {
   timer=setTimeout(estimate,320);
 }
 function changed() {
-  revision++; cached=null;
+  revision++; cached=null; el("reduce").hidden=true;
   showFormatOptions(); overlay();
   el("qVal").textContent=el("quality").value+"%";
-  el("weight").textContent=form.checkValidity()?"Расчёт веса…":"Проверьте размеры.";
+  el("weight").textContent=form.checkValidity()?"Расчёт веса…":"Проверьте параметры экспорта.";
   scheduleEstimate();
 }
 const box=el("cropBox");
@@ -185,13 +198,15 @@ el("batch").onclick=()=>busy(async()=>{
     try {
       const blob=reuse?await currentBlob():await renderImage(item.image,config);
       files[String(count).padStart(3,"0")+"-"+baseName(item)+"."+config.format]=new Uint8Array(await blob.arrayBuffer());
-    } catch(error){throw Error("Файл "+count+": "+error.message);}
+    } catch(error){offerReduction(error); throw Error("Файл "+count+": "+error.message);}
     finally{if(!reuse) URL.revokeObjectURL(item.image.src);}
   }
   await download(new Blob([fflate.zipSync(files,{level:0})],{type:"application/zip"}),"Кадро.zip");
   statusText("ZIP отправлен на скачивание · "+count+" файлов.");
 });
 function applyPreset(preset) {
+  el("useLimit").checked = !!preset.limitKB;
+  el("limitKB").value = preset.limitKB || 500;
   for (const [id,value] of Object.entries({format:preset.format,quality:preset.quality,crop:preset.ratio,w:preset.width,h:preset.height})) el(id).value=String(value);
   anchor={...preset.anchor};el("lock").checked=preset.lock;
   if(preset.lock) resizeFrom("w");
@@ -230,6 +245,21 @@ async function init(){
   const job=(await chrome.storage.session.get(key))[key];
   if(!job)return;
   await chrome.storage.session.remove(key);await chrome.action.setBadgeText({tabId:tab.id,text:""});
+  if (job.proposal) {
+    const proposal = job.proposal;
+    const response = await fetch(proposal.url).catch(() => { throw Error("Предложение истекло. Выберите пресет снова."); });
+    const blob = await response.blob();
+    statusText(proposal.message);
+    const button = el("acceptQuick");
+    button.hidden = false;
+    button.textContent = "Скачать " + proposal.width + " × " + proposal.height + " · " + blob.size.toLocaleString("ru") + " Б";
+    button.onclick = () => busy(async () => {
+      await download(blob,proposal.filename);
+      button.hidden = true;
+      statusText("Скачивание началось.");
+    });
+    return;
+  }
   if(job.error){statusText(job.error);return;}
   if(job.mode==="original"){await chrome.downloads.download({url:job.url});return;}
   let entry;
