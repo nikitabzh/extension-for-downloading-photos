@@ -10,12 +10,6 @@ let estimating = false;
 const clamp = value => Math.min(1,Math.max(0,value));
 const activeTab = async () => (await chrome.tabs.query({active:true,currentWindow:true}))[0];
 
-function cropRect(image, ratio, point) {
-  const w = image.naturalWidth, h = image.naturalHeight;
-  const width = ratio ? Math.min(w,h*ratio) : w;
-  const height = ratio ? Math.min(h,w/ratio) : h;
-  return {x:(w-width)*point.x,y:(h-height)*point.y,width,height};
-}
 function settings() {
   return {format:el("format").value,quality:+el("quality").value,width:+el("w").value,
     height:+el("h").value,lock:el("lock").checked,ratio:+el("crop").value,anchor:{...anchor}};
@@ -36,25 +30,6 @@ function overlay() {
     top:((photo.clientHeight-photo.naturalHeight*scale)/2+rect.y*scale)+"px",
     width:rect.width*scale+"px",height:rect.height*scale+"px"
   });
-}
-async function renderImage(image, config) {
-  const rect = cropRect(image,config.ratio,config.anchor);
-  const width = config.width;
-  const height = config.lock ? Math.max(1,Math.round(width*rect.height/rect.width)) : config.height;
-  if (![width,height].every(n=>Number.isInteger(n) && n>0 && n<=32767) || width*height>48000000)
-    throw Error("Допустимый размер — до 32 767 пикселей по стороне и 48 Мп.");
-  if (config.format==="ico" && Math.max(width,height)>256) throw Error("Для ICO задайте размер до 256 × 256.");
-  const canvas = document.createElement("canvas");
-  canvas.width = width; canvas.height = height;
-  try {
-    const ctx = canvas.getContext("2d");
-    if (["jpg","jpeg","bmp","eps"].includes(config.format)) {
-      ctx.fillStyle = "white"; ctx.fillRect(0,0,width,height);
-    }
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(image,rect.x,rect.y,rect.width,rect.height,0,0,width,height);
-    return await encode(canvas,ctx,config.format,config.quality);
-  } finally { canvas.width = canvas.height = 1; }
 }
 function currentBlob() {
   if (!cached) cached = renderImage(photo,settings());
@@ -144,14 +119,6 @@ el("variants").onchange=()=>busy(async()=>{
     statusText("Исходник · "+photo.naturalWidth+" × "+photo.naturalHeight); changed();
   } finally {selector.value=current.url;}
 });
-function baseName(item) {
-  let name=item.name;
-  if(!name && /^(https?|file):/.test(item.url)){
-    name=new URL(item.url).pathname.split("/").pop();
-    try {name=decodeURIComponent(name);} catch {}
-  }
-  return (name || "photo").replace(/\.[^.]+$/,"").replace(/[^\p{L}\p{N}_ -]/gu,"_").trim().slice(0,90) || "photo";
-}
 async function download(blob,name) {
   const url=URL.createObjectURL(blob);
   try { await chrome.downloads.download({url,filename:name}); }
@@ -257,11 +224,13 @@ el("createPreset").onclick=()=>busy(async()=>{
 el("linkShortcut").onchange = () => busy(() => chrome.storage.local.set({linkShortcut:el("linkShortcut").checked}));
 async function init(){
   el("linkShortcut").checked = !!(await chrome.storage.local.get("linkShortcut")).linkShortcut;
+  await formatsView();
   el("createPreset").disabled=true; await presetsView();
   const tab=await activeTab(), key="export-"+tab.id;
   const job=(await chrome.storage.session.get(key))[key];
   if(!job)return;
   await chrome.storage.session.remove(key);await chrome.action.setBadgeText({tabId:tab.id,text:""});
+  if(job.error){statusText(job.error);return;}
   if(job.mode==="original"){await chrome.downloads.download({url:job.url});return;}
   let entry;
   try{entry=(await pageEntries(tab,job.frameId)).find(e=>e.variants.includes(job.url));}catch{}
@@ -270,3 +239,24 @@ async function init(){
   else if(job.mode && job.mode!=="custom"){el("format").value=job.mode;changed();await saveOne();}
 }
 busy(init);
+
+async function formatsView() {
+  const selected = await selectedFormats();
+  const picker = el("quickFormats");
+  for (const format of exportFormats) {
+    const label = document.createElement("label");
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = selected.includes(format);
+    check.onchange = async () => {
+      check.disabled = true;
+      try { await chrome.storage.local.set({[formatKey(format)]: check.checked}); }
+      catch (error) { check.checked = !check.checked; statusText(error.message); }
+      finally { check.disabled = false; }
+    };
+    label.append(check, format.toUpperCase());
+    picker.append(label);
+    el("format").add(new Option(format.toUpperCase(), format));
+  }
+  el("format").value = "png";
+}

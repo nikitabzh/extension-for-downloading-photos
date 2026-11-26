@@ -1,12 +1,12 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Кадро</title><link rel="stylesheet" href="save.css"></head><body>
 <header><img src="icons/48.png" width="36" height="36" alt=""><h1>Кадро</h1><span>Экспорт изображений</span></header>
-<main><div class="actions"><button id="gallery">Со страницы</button><button id="local">Открыть файл…</button></div>
+<main><fieldset id="formatPicker"><legend>Форматы в меню ПКМ</legend><div id="quickFormats"></div><small>Отметьте форматы для скачивания правой кнопкой мыши.</small></fieldset><div class="actions"><button id="gallery">Со страницы</button><button id="local">Открыть файл…</button></div>
 <input hidden type="file" id="file" accept="image/*">
 <section id="shelf" hidden><label class="lock"><input type="checkbox" checked id="clean">Скрыть мелкие изображения и логотипы</label><div id="choices"></div><small>Откройте миниатюру для настройки. Отметьте несколько для ZIP.</small></section>
 <div class="stage"><img id="preview" alt="Выбранное изображение"><div id="cropBox" tabindex="0" role="group" aria-label="Область кадрирования. Перемещайте стрелками или мышью" hidden></div><div id="empty"><img src="icons/48.png" width="34" alt=""><strong>Выберите изображение</strong><small>Со страницы или с компьютера</small></div></div>
 <p id="status" role="status"></p>
 <label id="variantsRow" hidden>Доступные исходники<select id="variants"></select></label>
-<form hidden><div class="row"><label>Формат<select id="format"><option value="png">PNG</option><option value="jpg">JPG</option><option value="jpeg">JPEG</option><option value="webp">WEBP</option><option value="avif">AVIF</option><option value="jxl">JXL</option><option value="gif">GIF</option><option value="bmp">BMP</option><option value="tif">TIF</option><option value="tiff">TIFF</option><option value="ico">ICO</option><option value="svg">SVG</option><option value="eps">EPS</option><option value="psd">PSD</option></select></label>
+<form hidden><div class="row"><label>Формат<select id="format"></select></label>
 <label>Кадрирование<select id="crop"><option value="0">Весь кадр</option><option value="1">Квадрат</option><option value="1.3333333333333333">4:3</option><option value="1.7777777777777777">16:9</option></select></label></div>
 <p id="hint"></p><label id="qualityRow" hidden>Качество <output id="qVal"></output><input type="range" id="quality" min="1" max="100" value="94"></label>
 <div class="row"><label>Ширина, пикс.<input id="w" type="number" min="1" max="32767" required></label><label>Высота, пикс.<input id="h" type="number" min="1" max="32767" required></label></div>
@@ -17,4 +17,4 @@
 <label>Название<input id="presetName" maxlength="55" placeholder="Например, для сайта"></label>
 <label class="lock"><input type="checkbox" id="pinNew">Добавить в меню ПКМ</label>
 <button id="createPreset">Сохранить текущие настройки</button><small id="presetHelp">Откройте изображение, чтобы задать параметры пресета.</small><label class="lock linkShortcut"><input id="linkShortcut" type="checkbox">ПКМ по ссылке: скачать исходный файл</label></details>
-</main><script src="vendor/fflate.js"></script><script src="presets.js"></script><script src="gallery.js"></script><script src="save.js"></script><script src="panel.js"></script></body></html>
+</main><script src="vendor/fflate.js"></script><script src="presets.js"></script><script src="gallery.js"></script><script src="export.js"></script><script src="save.js"></script><script src="panel.js"></script></body></html>

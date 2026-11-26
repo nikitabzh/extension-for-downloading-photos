@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Кадро",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Выбор исходника, кадрирование и экспорт изображений с пользовательскими пресетами.",
   "permissions": [
     "contextMenus",
     "downloads",
     "storage",
     "activeTab",
+    "offscreen",
     "scripting"
   ],
   "host_permissions": [
