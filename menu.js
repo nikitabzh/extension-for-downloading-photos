@@ -21,7 +21,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 let creatingDocument;
 async function ensureConverter() {
-  if (await chrome.offscreen.hasDocument()) return;
+  const contexts = await chrome.runtime.getContexts({
+    contextTypes:["OFFSCREEN_DOCUMENT"], documentUrls:[chrome.runtime.getURL("quick.html")]
+  });
+  if (contexts.length) return;
   if (!creatingDocument) {
     creatingDocument = chrome.offscreen.createDocument({
       url:"quick.html", reasons:["BLOBS","WORKERS"],
@@ -29,6 +32,18 @@ async function ensureConverter() {
     }).finally(() => { creatingDocument = undefined; });
   }
   await creatingDocument;
+}
+
+// Executed in the clicked frame. Sites may revoke a blob URL once the image is displayed.
+function copyDisplayedImage(source) {
+  const image = Array.from(document.images).find(img => img.currentSrc === source || img.src === source);
+  if (!image?.complete || !image.naturalWidth) return null;
+  if (image.naturalWidth * image.naturalHeight > 48000000) throw Error("Изображение превышает 48 Мп.");
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  canvas.getContext("2d").drawImage(image, 0, 0);
+  return canvas.toDataURL("image/png");
 }
 
 async function downloadFromMenu(info, tab) {
@@ -45,9 +60,18 @@ async function downloadFromMenu(info, tab) {
     entry = images.find(image => image.url === info.srcUrl) || images.find(image => image.variants.includes(info.srcUrl));
   } catch { /* The clicked URL is enough when the page cannot be inspected. */ }
   await ensureConverter();
-  const result = await chrome.runtime.sendMessage({
+  const request = {
     type:"quick-export", format, preset, entry:entry || {url:info.srcUrl, variants:[]}
-  });
+  };
+  let result = await chrome.runtime.sendMessage(request);
+  if (result?.sourceUnavailable) {
+    const [frame] = await chrome.scripting.executeScript({
+      target:{tabId:tab.id, frameIds:[info.frameId || 0]}, func:copyDisplayedImage, args:[info.srcUrl]
+    });
+    if (frame?.result) {
+      result = await chrome.runtime.sendMessage({...request, entry:{url:frame.result, variants:[]}, sourceName:info.srcUrl});
+    }
+  }
   if (!result?.url) throw Error(result?.error || "Не удалось преобразовать изображение.");
   await chrome.downloads.download({url:result.url, filename:result.filename});
 }

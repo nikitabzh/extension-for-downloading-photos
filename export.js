@@ -51,7 +51,8 @@ async function encode(canvas, ctx, format, quality) {
 }
 
 function cropRect(image, ratio, point) {
-  const w = image.naturalWidth, h = image.naturalHeight;
+  const w = image.naturalWidth ?? image.width;
+  const h = image.naturalHeight ?? image.height;
   const width = ratio ? Math.min(w,h*ratio) : w;
   const height = ratio ? Math.min(h,w/ratio) : h;
   return {x:(w-width)*point.x,y:(h-height)*point.y,width,height};

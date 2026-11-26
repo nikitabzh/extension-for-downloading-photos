@@ -37,7 +37,7 @@ async function pageEntries(tab, frameId = 0) {
   const [frame] = await chrome.scripting.executeScript({target:{tabId:tab.id,frameIds:[frameId]},func:scanPage});
   return frame.result;
 }
-async function loadPhoto(url, file) {
+async function loadPhoto(url, file, background = false) {
   let blob = file;
   if (!blob) {
     const response = await fetch(url,{credentials:"include",signal:AbortSignal.timeout(15000)});
@@ -47,14 +47,21 @@ async function loadPhoto(url, file) {
     }
     blob = await response.blob();
   }
+  if (background && !blob.type.includes("svg")) {
+    try {
+      const image = await createImageBitmap(blob);
+      return {image, url, release: () => image.close()};
+    } catch { /* Some browser-supported formats need the image element decoder. */ }
+  }
   const image = new Image();
   image.src = URL.createObjectURL(blob);
   try { await image.decode(); }
   catch { URL.revokeObjectURL(image.src); throw Error("Этот исходник не удалось открыть."); }
-  return {image, url:url || image.src, name:file?.name};
+  return {image, url:url || image.src, name:file?.name, release: () => URL.revokeObjectURL(image.src)};
 }
-async function bestPhoto(entry) {
+async function bestPhoto(entry, background = false) {
   let best;
+  let largestArea = 0;
   const options = [];
   for (const url of new Set([entry.url,...entry.variants])) {
     let item;
@@ -64,14 +71,16 @@ async function bestPhoto(entry) {
         const head = await fetch(url, {method:"HEAD", credentials:"include", signal:AbortSignal.timeout(5000)});
         if (!head.ok || !head.headers.get("content-type")?.toLowerCase().startsWith("image/")) continue;
       }
-      item = await loadPhoto(url);
+      item = await loadPhoto(url, null, background);
     } catch { continue; }
-    const {naturalWidth:w,naturalHeight:h} = item.image;
+    const w = item.image.naturalWidth ?? item.image.width;
+    const h = item.image.naturalHeight ?? item.image.height;
     options.push({url,w,h});
-    if (!best || w*h > best.image.naturalWidth*best.image.naturalHeight) {
-      if (best) URL.revokeObjectURL(best.image.src);
+    if (!best || w*h > largestArea) {
+      if (best) best.release();
+      largestArea = w*h;
       best = item;
-    } else URL.revokeObjectURL(item.image.src);
+    } else item.release();
   }
   if (!best) throw Error("Сайт не предоставил доступный исходник.");
   return {best,options};
