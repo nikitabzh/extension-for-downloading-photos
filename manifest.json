@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Фото в нужном формате",
+  "version": "1.1.0",
+  "description": "Сохранение изображений через контекстное меню с выбором формата и размера.",
+  "permissions": [
+    "contextMenus",
+    "downloads",
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "menu.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}
